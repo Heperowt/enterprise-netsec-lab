@@ -2,11 +2,13 @@ name: netsec-lab
 
 topology:
   nodes:
+    # ================= ISP BACKBONE (OSPF AREA 0) =================
     isp-r1:
       kind: linux
       image: quay.io/frrouting/frr:9.1.0
       binds:
         - configs/frr-daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
         - configs/isp-r1.conf:/etc/frr/frr.conf
       sysctls:
         net.ipv4.ip_forward: 1
@@ -16,6 +18,7 @@ topology:
       image: quay.io/frrouting/frr:9.1.0
       binds:
         - configs/frr-daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
         - configs/isp-r2.conf:/etc/frr/frr.conf
       sysctls:
         net.ipv4.ip_forward: 1
@@ -25,6 +28,7 @@ topology:
       image: quay.io/frrouting/frr:9.1.0
       binds:
         - configs/frr-daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
         - configs/isp-r3.conf:/etc/frr/frr.conf
       sysctls:
         net.ipv4.ip_forward: 1
@@ -34,12 +38,103 @@ topology:
       image: quay.io/frrouting/frr:9.1.0
       binds:
         - configs/frr-daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
         - configs/isp-r4.conf:/etc/frr/frr.conf
       sysctls:
         net.ipv4.ip_forward: 1
 
+    ext-attacker:
+      kind: linux
+      image: netsec-node:latest
+      exec:
+        - ip addr add 192.0.2.10/24 dev eth1
+        - ip link set eth1 up
+        - sh -c "ip route del default || true; ip route add default via 192.0.2.1"
+
+    # ================= HQ OFFICE =================
+    hq-fw:
+      kind: linux
+      image: netsec-node:latest
+      binds:
+        - secrets/hq-private.key:/etc/wireguard/private.key:ro
+        - secrets/branch-public.key:/etc/wireguard/peer.pub:ro
+        - configs/wg-hq.sh:/etc/wireguard/init.sh:ro
+      sysctls:
+        net.ipv4.ip_forward: 1
+      exec:
+        - ip addr add 203.0.113.2/30 dev eth1
+        - ip addr add 10.10.10.1/24 dev eth2
+        - ip addr add 10.10.20.1/24 dev eth3
+        - ip addr add 10.10.30.1/24 dev eth4
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+        - sh -c "ip route del default || true; ip route add default via 203.0.113.1"
+        - sh /etc/wireguard/init.sh
+
+    hq-employee:
+      kind: linux
+      image: netsec-node:latest
+      exec:
+        - ip addr add 10.10.10.10/24 dev eth1
+        - ip link set eth1 up
+        - sh -c "ip route del default || true; ip route add default via 10.10.10.1"
+
+    hq-dmz-web:
+      kind: linux
+      image: nginx:alpine
+      exec:
+        - ip addr add 10.10.20.10/24 dev eth1
+        - ip link set eth1 up
+        - sh -c "ip route del default || true; ip route add default via 10.10.20.1"
+
+    hq-admin:
+      kind: linux
+      image: netsec-node:latest
+      exec:
+        - ip addr add 10.10.30.10/24 dev eth1
+        - ip link set eth1 up
+        - sh -c "ip route del default || true; ip route add default via 10.10.30.1"
+
+    # ================= BRANCH OFFICE =================
+    branch-fw:
+      kind: linux
+      image: netsec-node:latest
+      binds:
+        - secrets/branch-private.key:/etc/wireguard/private.key:ro
+        - secrets/hq-public.key:/etc/wireguard/peer.pub:ro
+        - configs/wg-branch.sh:/etc/wireguard/init.sh:ro
+      sysctls:
+        net.ipv4.ip_forward: 1
+      exec:
+        - ip addr add 203.0.113.6/30 dev eth1
+        - ip addr add 10.20.10.1/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - sh -c "ip route del default || true; ip route add default via 203.0.113.5"
+        - sh /etc/wireguard/init.sh
+
+    branch-client:
+      kind: linux
+      image: netsec-node:latest
+      exec:
+        - ip addr add 10.20.10.10/24 dev eth1
+        - ip link set eth1 up
+        - sh -c "ip route del default || true; ip route add default via 10.20.10.1"
+
   links:
+    # ISP Backbone
     - endpoints: ["isp-r1:eth2", "isp-r2:eth1"]
     - endpoints: ["isp-r1:eth3", "isp-r3:eth1"]
     - endpoints: ["isp-r2:eth2", "isp-r4:eth1"]
     - endpoints: ["isp-r3:eth2", "isp-r4:eth2"]
+    - endpoints: ["isp-r1:eth4", "ext-attacker:eth1"]
+    # HQ Office
+    - endpoints: ["isp-r1:eth1", "hq-fw:eth1"]
+    - endpoints: ["hq-fw:eth2", "hq-employee:eth1"]
+    - endpoints: ["hq-fw:eth3", "hq-dmz-web:eth1"]
+    - endpoints: ["hq-fw:eth4", "hq-admin:eth1"]
+    # Branch Office
+    - endpoints: ["isp-r4:eth3", "branch-fw:eth1"]
+    - endpoints: ["branch-fw:eth2", "branch-client:eth1"]

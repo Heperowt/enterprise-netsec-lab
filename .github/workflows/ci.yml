@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python syntax
+        run: python3 -m py_compile verify_network.py
+
+      - name: Validate Containerlab YAML syntax
+        run: |
+          pip install --quiet pyyaml
+          python3 -c "import yaml; yaml.safe_load(open('topology.clab.yml'))"
+
+      - name: Lint shell scripts with ShellCheck
+        run: shellcheck configs/*.sh scripts/*.sh
+
+      - name: Build custom netsec-node Docker image
+        run: docker build -t netsec-node:ci images/

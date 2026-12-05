@@ -59,6 +59,7 @@ topology:
         - secrets/hq-private.key:/etc/wireguard/private.key:ro
         - secrets/branch-public.key:/etc/wireguard/peer.pub:ro
         - configs/wg-hq.sh:/etc/wireguard/init.sh:ro
+        - configs/hq-fw.nft:/etc/nftables.conf:ro
       sysctls:
         net.ipv4.ip_forward: 1
       exec:
@@ -72,6 +73,17 @@ topology:
         - ip link set eth4 up
         - sh -c "ip route del default || true; ip route add default via 203.0.113.1"
         - sh /etc/wireguard/init.sh
+        - nft -f /etc/nftables.conf
+
+    hq-ids:
+      kind: linux
+      image: jasonish/suricata:7.0
+      network-mode: container:hq-fw
+      binds:
+        - configs/suricata-local.rules:/etc/suricata/rules/local.rules:ro
+        - configs/ids-start.sh:/usr/local/bin/ids-start.sh:ro
+      entrypoint: /bin/sh
+      cmd: /usr/local/bin/ids-start.sh
 
     hq-employee:
       kind: linux
@@ -105,6 +117,7 @@ topology:
         - secrets/branch-private.key:/etc/wireguard/private.key:ro
         - secrets/hq-public.key:/etc/wireguard/peer.pub:ro
         - configs/wg-branch.sh:/etc/wireguard/init.sh:ro
+        - configs/branch-fw.nft:/etc/nftables.conf:ro
       sysctls:
         net.ipv4.ip_forward: 1
       exec:
@@ -114,6 +127,7 @@ topology:
         - ip link set eth2 up
         - sh -c "ip route del default || true; ip route add default via 203.0.113.5"
         - sh /etc/wireguard/init.sh
+        - nft -f /etc/nftables.conf
 
     branch-client:
       kind: linux

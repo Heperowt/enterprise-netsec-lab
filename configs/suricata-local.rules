@@ -1,0 +1,4 @@
+alert icmp 192.0.2.0/24 any -> 203.0.113.2 any (msg:"NETSEC-LAB External ICMP Recon against HQ WAN"; itype:8; sid:1000001; rev:1;)
+alert tcp 192.0.2.0/24 any -> 203.0.113.2 !80 (msg:"NETSEC-LAB External Port Scan against HQ WAN"; flags:S; threshold: type threshold, track by_src, count 3, seconds 10; sid:1000002; rev:1;)
+alert udp 192.0.2.0/24 any -> 203.0.113.2 51820 (msg:"NETSEC-LAB Unauthorized WireGuard Probe from External IP"; sid:1000003; rev:1;)
+alert http any any -> any 80 (msg:"NETSEC-LAB HTTP Path Traversal Attempt against DMZ Web"; http.uri; content:"etc/passwd"; nocase; sid:1000004; rev:1;)

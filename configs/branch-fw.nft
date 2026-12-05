@@ -1,0 +1,40 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid counter drop
+
+        iifname "eth1" ip saddr 203.0.113.2 udp dport 51820 counter accept comment "Allow WireGuard from HQ WAN"
+        iifname "eth1" ip saddr 203.0.113.2 icmp type echo-request counter accept comment "Allow WAN ping from HQ FW"
+        iifname "wg0" ip saddr 172.16.0.1 icmp type echo-request counter accept comment "Allow VPN tunnel ping from HQ FW"
+
+        iifname "wg0" ip saddr 10.10.30.0/24 counter accept comment "Allow HQ Admin remote management"
+        iifname "eth2" ip saddr 10.20.10.0/24 icmp type echo-request counter accept comment "Allow Branch LAN gateway ping"
+
+        counter comment "BRANCH-FW INPUT default drop"
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid counter drop
+
+        iifname "eth2" oifname "wg0" ip saddr 10.20.10.0/24 ip daddr 10.10.10.0/24 counter accept comment "Allow Branch to HQ Employee"
+        iifname "eth2" oifname "wg0" ip saddr 10.20.10.0/24 ip daddr 10.10.20.10 tcp dport 80 counter accept comment "Allow Branch HTTP to HQ DMZ"
+
+        iifname "wg0" oifname "eth2" ip saddr 10.10.10.0/24 ip daddr 10.20.10.0/24 counter accept comment "Allow HQ Employee to Branch"
+        iifname "wg0" oifname "eth2" ip saddr 10.10.30.0/24 ip daddr 10.20.10.0/24 counter accept comment "Allow HQ Admin to Branch"
+
+        counter comment "BRANCH-FW FORWARD default drop"
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

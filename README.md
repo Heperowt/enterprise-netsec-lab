@@ -84,7 +84,7 @@ enterprise-netsec-lab/
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/Heperowt/enterprise-netsec-lab.git](https://github.com/Heperowt/enterprise-netsec-lab.git)
+   git clone https://github.com/Heperowt/enterprise-netsec-lab.git
    cd enterprise-netsec-lab
    ```
 

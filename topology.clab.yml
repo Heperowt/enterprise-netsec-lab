@@ -2,7 +2,7 @@ name: netsec-lab
 
 topology:
   nodes:
-    # ================= ISP BACKBONE (OSPF AREA 0) =================
+    #ISP BACKBONE
     isp-r1:
       kind: linux
       image: quay.io/frrouting/frr:9.1.0
@@ -50,8 +50,9 @@ topology:
         - ip addr add 192.0.2.10/24 dev eth1
         - ip link set eth1 up
         - sh -c "ip route del default || true; ip route add default via 192.0.2.1"
+    #-------------------------------------------------------------------------------------------------------
 
-    # ================= HQ OFFICE =================
+    #HQ OFFICE
     hq-fw:
       kind: linux
       image: netsec-node:latest
@@ -108,8 +109,9 @@ topology:
         - ip addr add 10.10.30.10/24 dev eth1
         - ip link set eth1 up
         - sh -c "ip route del default || true; ip route add default via 10.10.30.1"
+    #-------------------------------------------------------------------------------------------------------
 
-    # ================= BRANCH OFFICE =================
+    #BRANCH OFFICE
     branch-fw:
       kind: linux
       image: netsec-node:latest
@@ -136,19 +138,20 @@ topology:
         - ip addr add 10.20.10.10/24 dev eth1
         - ip link set eth1 up
         - sh -c "ip route del default || true; ip route add default via 10.20.10.1"
+  #----------------------------------------------------------------------------------------------------------------
 
   links:
-    # ISP Backbone
+    #ISP Backbone
     - endpoints: ["isp-r1:eth2", "isp-r2:eth1"]
     - endpoints: ["isp-r1:eth3", "isp-r3:eth1"]
     - endpoints: ["isp-r2:eth2", "isp-r4:eth1"]
     - endpoints: ["isp-r3:eth2", "isp-r4:eth2"]
     - endpoints: ["isp-r1:eth4", "ext-attacker:eth1"]
-    # HQ Office
+    #HQ Office
     - endpoints: ["isp-r1:eth1", "hq-fw:eth1"]
     - endpoints: ["hq-fw:eth2", "hq-employee:eth1"]
     - endpoints: ["hq-fw:eth3", "hq-dmz-web:eth1"]
     - endpoints: ["hq-fw:eth4", "hq-admin:eth1"]
-    # Branch Office
+    #Branch Office
     - endpoints: ["isp-r4:eth3", "branch-fw:eth1"]
     - endpoints: ["branch-fw:eth2", "branch-client:eth1"]
